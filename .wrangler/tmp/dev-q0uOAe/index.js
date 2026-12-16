@@ -6406,10 +6406,10 @@ var init_query_compiler_fast_bg2 = __esm({
   }
 });
 
-// .wrangler/tmp/bundle-hmuRP4/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-YcFq8W/middleware-loader.entry.ts
 init_modules_watch_stub();
 
-// .wrangler/tmp/bundle-hmuRP4/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-YcFq8W/middleware-insertion-facade.js
 init_modules_watch_stub();
 
 // src/index.ts
@@ -20466,7 +20466,7 @@ __name(choosePrismaConnection, "choosePrismaConnection");
 
 // routes/api/sync/syncDatabases.ts
 init_modules_watch_stub();
-var MAX_REMOTE_ARTICLES = 50;
+var MAX_REMOTE_ARTICLES = 30;
 async function syncDatabasesRoute(c2) {
   try {
     await syncDatabases(c2.env);
@@ -20483,24 +20483,21 @@ async function syncDatabases(env) {
   const localArticles = await localDb.post.findMany({
     orderBy: {
       dateCreated: "desc"
-    }
+    },
+    take: MAX_REMOTE_ARTICLES
   });
   const remoteArticles = await remoteDb.post.findMany({
     orderBy: {
       dateCreated: "desc"
     }
   });
-  for (let i = 0; i < MAX_REMOTE_ARTICLES; i++) {
-    if (!remoteArticles.find((el2) => compareArticles(el2, localArticles[i]))) {
-      await syncSinglePost(localArticles, i, env);
-    }
-  }
+  await removeOldRemoteArticles(localArticles, remoteArticles, env);
+  await addLocalArticles(localArticles, remoteArticles, env);
   const deletedFromBackup = cleanBackupDb(remoteArticles, remoteDb);
   await syncCategoriesPostRelation(env);
   console.log(`Local length: `, await localDb.post.count());
   console.log("DELETED FROM BACKUP: ", await deletedFromBackup);
   console.log(`REMOTE LENGTH: `, await remoteDb.post.count());
-  console.log(`REMOTE LAST: `, remoteArticles[0].title);
 }
 __name(syncDatabases, "syncDatabases");
 function getDbConnections(env) {
@@ -20513,12 +20510,41 @@ function getDbConnections(env) {
   return { localDb, remoteDb };
 }
 __name(getDbConnections, "getDbConnections");
-async function syncSinglePost(localArticles, index, env) {
+async function removeOldRemoteArticles(localArticles, remoteArticles, env) {
   const { remoteDb } = getDbConnections(env);
-  const res = await remoteDb.post.upsert({ where: { slug: localArticles[index].slug }, update: { ...localArticles[index] }, create: { ...localArticles[index] } });
-  console.log(`DB RESPONSE:`, res);
+  const res = await Promise.all(
+    remoteArticles.filter(
+      (remoteArticle) => !localArticles.find((localArticle) => localArticle.id === remoteArticle.id)
+    ).map(
+      (remoteFilteredArticle) => remoteDb.post.delete({ where: { id: remoteFilteredArticle.id } })
+    )
+  );
+  const deletedRemoteArticles = res.map((el2) => ({ id: el2?.id, slug: el2?.slug }));
+  if (deletedRemoteArticles[0])
+    console.log("REMOVED OUTDATED REMOTE ARTICLES: ", deletedRemoteArticles);
 }
-__name(syncSinglePost, "syncSinglePost");
+__name(removeOldRemoteArticles, "removeOldRemoteArticles");
+async function addLocalArticles(localArticles, remoteArticles, env) {
+  const { remoteDb } = getDbConnections(env);
+  const toAdd = localArticles.filter((article) => !remoteArticles.find((localArticle) => localArticle.id === article.id));
+  await Promise.all(toAdd.map((toAddArticle) => {
+    if (remoteArticles.find((remoteArticle) => remoteArticle.slug === toAddArticle.slug)) {
+      const promise = remoteDb.post.delete({
+        where: {
+          slug: toAddArticle.slug
+        }
+      });
+      return promise;
+    }
+  }));
+  const res = await remoteDb.post.createManyAndReturn({
+    data: toAdd
+  });
+  const addedArticles = res.map((article) => ({ id: article.id, slug: article.slug, dateUpdated: article.dateUpdated }));
+  if (addedArticles[0])
+    console.log("ARTICLES ADDED TO REMOTE:", addedArticles);
+}
+__name(addLocalArticles, "addLocalArticles");
 async function cleanBackupDb(remoteArticles, remoteDb) {
   const deletedFromBackup = [];
   while (remoteArticles.length > MAX_REMOTE_ARTICLES) {
@@ -20531,10 +20557,6 @@ async function cleanBackupDb(remoteArticles, remoteDb) {
   return deletedFromBackup;
 }
 __name(cleanBackupDb, "cleanBackupDb");
-function compareArticles(remoteArticle, localArticle) {
-  return remoteArticle.slug === localArticle.slug && remoteArticle.title === localArticle.title && remoteArticle.content === localArticle.content && remoteArticle.tags.toString() === localArticle.tags.toString() && remoteArticle.thumbnail === localArticle.thumbnail && remoteArticle.featuredMedia === localArticle.featuredMedia;
-}
-__name(compareArticles, "compareArticles");
 async function syncCategories(env) {
   const { localDb, remoteDb } = getDbConnections(env);
   const localCategories = await localDb.category.findMany({});
@@ -20762,8 +20784,6 @@ async function getArticles(c2) {
         throw Error("Invalid Category");
       const categoriesMapping = categoriesId ? categoriesId.map((id) => ({ categoryId: id })) : [{ categoryId: void 0 }];
       const categoriesFilter = { some: { OR: categoriesMapping } };
-      console.log(categoriesId);
-      console.log(tags);
       const articles = await prisma.post.findMany({
         where: categoriesId || tags ? {
           categories: categoriesFilter,
@@ -20786,6 +20806,7 @@ async function getArticles(c2) {
       });
       c2.header("X-WP-Total", String(count));
       c2.header("X-WP-TotalPages", String(Math.floor(count / (per_page ?? 1) + 0.5)));
+      console.log(articles.length);
       return c2.json(articles, 200);
     }
     let post;
@@ -20863,7 +20884,7 @@ var app = new Hono2();
 app.use(
   "/api/*",
   cors({
-    origin: ["https://rimborso.eu", "https://www.rimborso.eu", "https://gestionecreditipubblici.it", "http://localhost:3000", "https://dbapi.studiolegalefrisani.com", "http://localhost:8787"],
+    origin: ["https://www.studiolegalefrisani.com", "https://studiolegalefrisani.com", "https://rimborso.eu", "https://www.rimborso.eu", "https://gestionecreditipubblici.it", "http://localhost:3000", "https://dbapi.studiolegalefrisani.com", "http://localhost:8787"],
     allowHeaders: ["Origin", "X-Requested-With", "Content-Type", "Accept", "Set-Cookie", "Cookie"],
     allowMethods: ["POST", "GET", "OPTIONS"],
     exposeHeaders: ["Content-Length", "X-Kuma-Revision", "set-auth-token", "set-cookie"],
@@ -20930,7 +20951,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// .wrangler/tmp/bundle-hmuRP4/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-YcFq8W/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -20963,7 +20984,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// .wrangler/tmp/bundle-hmuRP4/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-YcFq8W/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;

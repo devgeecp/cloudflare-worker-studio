@@ -38,8 +38,8 @@ export default async function getArticles(c: Context) {
 			const categoriesMapping = categoriesId ? categoriesId.map((id) => ({categoryId: id})) : [{categoryId: undefined}]
 			const categoriesFilter = {some: {OR: categoriesMapping}}
 
-			console.log(categoriesId);
-			console.log(tags);
+			//	console.log(categoriesId);
+			//	console.log(tags);
 
 			const articles = await prisma.post.findMany({
 				where: (categoriesId || tags) ? {
@@ -65,6 +65,7 @@ export default async function getArticles(c: Context) {
 
 			c.header('X-WP-Total', String(count))
 			c.header("X-WP-TotalPages", String(Math.floor(count / (per_page ?? 1) + 0.5)))
+			console.log(articles.length);
 			return c.json(articles, 200);
 		}
 

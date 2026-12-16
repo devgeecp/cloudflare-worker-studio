@@ -8,7 +8,7 @@ import { GlobalOmitConfig } from "../../generated/prisma/internal/prismaNamespac
 
 export function prismaConnection(c: Context) {
 
-		const connectionString = `${c.env.HYPERDRIVE.connectionString}`
+		const connectionString = `${c.env.HYPERDRIVE.connectionString}`;
 
 		const adapter = new PrismaPg({ connectionString });
 		const prisma = new PrismaClient({ adapter });

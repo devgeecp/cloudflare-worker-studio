@@ -34,7 +34,7 @@ export interface Env {
 			app.use(
 			  '/api/*',
 			  cors({
-			    origin: ["https://rimborso.eu","https://www.rimborso.eu","https://gestionecreditipubblici.it","http://localhost:3000", "https://dbapi.studiolegalefrisani.com", "http://localhost:8787",],
+			    origin: ["https://www.studiolegalefrisani.com", "https://studiolegalefrisani.com", "https://rimborso.eu","https://www.rimborso.eu","https://gestionecreditipubblici.it","http://localhost:3000", "https://dbapi.studiolegalefrisani.com", "http://localhost:8787",],
 			    allowHeaders: ["Origin", "X-Requested-With", "Content-Type", "Accept", "Set-Cookie", "Cookie"],
 			    allowMethods: ['POST', 'GET', 'OPTIONS'],
 			    exposeHeaders: ['Content-Length', 'X-Kuma-Revision', 'set-auth-token', "set-cookie"],

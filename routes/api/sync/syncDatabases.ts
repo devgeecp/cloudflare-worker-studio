@@ -4,7 +4,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Post, PrismaClient } from "../../../generated/prisma/client";
 import { Post as PostSupabase, PrismaClient as PrismaClientSupabase} from "../../../generated/prisma-supabase/client";
 
-const MAX_REMOTE_ARTICLES = 50;
+const MAX_REMOTE_ARTICLES = 30;
 type Env = any
 
 export default async function syncDatabasesRoute(c: Context) {
@@ -23,21 +23,25 @@ export async function syncDatabases(env: Env) {
 		await syncCategories(env);
 		const localArticles = await localDb.post.findMany({
 			orderBy: {
-				dateCreated: 'desc'
-			}
+				dateCreated: 'desc',
+			},
+			take: MAX_REMOTE_ARTICLES,
 		});
 
 		const remoteArticles = await remoteDb.post.findMany({
 			orderBy: {
 				dateCreated: 'desc'
-			}
+			},
 		});
 
-		for (let i = 0; i < MAX_REMOTE_ARTICLES; i++) {
-			if (!remoteArticles.find(el => compareArticles(el, localArticles[i]))) {
-				await syncSinglePost(localArticles, i, env);
-			}	
-		}
+		//for (let i = 0; i < MAX_REMOTE_ARTICLES; i++) {
+		//	if (!remoteArticles.find(el => compareArticles(el, localArticles[i]))) {
+		//		await syncSinglePost(localArticles, i, env);
+		//	}	
+		//}
+
+		await removeOldRemoteArticles(localArticles, remoteArticles, env);
+		await addLocalArticles(localArticles, remoteArticles, env);
 
 		const deletedFromBackup = cleanBackupDb(remoteArticles, remoteDb);
 		await syncCategoriesPostRelation(env);
@@ -45,7 +49,6 @@ export async function syncDatabases(env: Env) {
 		console.log(`Local length: `, await localDb.post.count())
 		console.log('DELETED FROM BACKUP: ', await deletedFromBackup)
 		console.log(`REMOTE LENGTH: `, await remoteDb.post.count());
-		console.log(`REMOTE LAST: `, remoteArticles[0].title);
 }
 
 function getDbConnections(env: Env) {
@@ -63,13 +66,63 @@ function getDbConnections(env: Env) {
 
 }
 
-async function syncSinglePost(localArticles: Post[], index: number, env: Env) {
+async function removeOldRemoteArticles(localArticles: Post[], remoteArticles: Post[], env: Env) {
 
-				const {remoteDb} = getDbConnections(env);
+	const {remoteDb} = getDbConnections(env);
 
-				const res = await remoteDb.post.upsert({where: {slug: localArticles[index].slug}, update: {...localArticles[index]}, create: {...localArticles[index]}});
-				console.log(`DB RESPONSE:`, res);
+	const res = await Promise.all(
+		remoteArticles
+
+		//filter outdated article
+		.filter(
+			(remoteArticle) => !localArticles.find(localArticle => localArticle.id === remoteArticle.id)
+		)
+
+		//delete them
+		.map(
+			remoteFilteredArticle => remoteDb.post.delete({where: {id: remoteFilteredArticle.id}})
+		)
+
+	)
+	
+	const deletedRemoteArticles = res.map(el => ({id: el?.id, slug: el?.slug}));
+	if (deletedRemoteArticles[0])
+		console.log("REMOVED OUTDATED REMOTE ARTICLES: ", deletedRemoteArticles);
 }
+
+async function addLocalArticles(localArticles: Post[], remoteArticles: Post[], env: Env) {
+	const {remoteDb} = getDbConnections(env);
+
+	const toAdd = localArticles.filter((article) => !remoteArticles.find((localArticle) => localArticle.id === article.id))
+
+	//need this to sync uds with slugs
+	await Promise.all(toAdd.map(toAddArticle => {
+		if (remoteArticles.find(remoteArticle => remoteArticle.slug === toAddArticle.slug)) {
+			const promise = remoteDb.post.delete({
+				where: {
+					slug: toAddArticle.slug
+				}
+			})
+			return promise;
+		}
+	}))
+
+	const res = await remoteDb.post.createManyAndReturn({
+		data: toAdd
+	})
+	const addedArticles = res.map(article => ({id: article.id, slug: article.slug, dateUpdated: article.dateUpdated}));
+	if (addedArticles[0])
+		console.log("ARTICLES ADDED TO REMOTE:", addedArticles);
+
+}
+
+//async function syncSinglePost(localArticles: Post[], index: number, env: Env) {
+//
+//				const {remoteDb} = getDbConnections(env);
+//
+//				const res = await remoteDb.post.upsert({where: {slug: localArticles[index].slug}, update: {...localArticles[index]}, create: {...localArticles[index]}});
+//				console.log(`DB RESPONSE:`, res);
+//}
 
 async function cleanBackupDb(remoteArticles: PostSupabase[], remoteDb: PrismaClientSupabase) {
 
@@ -86,18 +139,18 @@ async function cleanBackupDb(remoteArticles: PostSupabase[], remoteDb: PrismaCli
 		return deletedFromBackup;
 }
 
-function compareArticles(remoteArticle: PostSupabase, localArticle: Post) {
-
-
-	return (
-		remoteArticle.slug === localArticle.slug &&
-		remoteArticle.title === localArticle.title &&
-		remoteArticle.content === localArticle.content &&
-		remoteArticle.tags.toString() === localArticle.tags.toString() &&
-		remoteArticle.thumbnail === localArticle.thumbnail &&
-		remoteArticle.featuredMedia === localArticle.featuredMedia
-	)
-}
+//function compareArticles(remoteArticle: PostSupabase, localArticle: Post) {
+//
+//
+//	return (
+//		remoteArticle.slug === localArticle.slug &&
+//		remoteArticle.title === localArticle.title &&
+//		remoteArticle.content === localArticle.content &&
+//		remoteArticle.tags.toString() === localArticle.tags.toString() &&
+//		remoteArticle.thumbnail === localArticle.thumbnail &&
+//		remoteArticle.featuredMedia === localArticle.featuredMedia
+//	)
+//}
 
 
 
