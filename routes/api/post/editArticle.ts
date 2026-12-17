@@ -37,9 +37,6 @@ const postArticle = async (_c: Context) => {
 
 					const prisma = await choosePrismaConnection(_c);
 
-					//create method prisma
-					console.log(body.article.categories) //.map(({id}) => console.log(id)));
-
 					//Delete categories
 					await prisma.post.update({
 						where: {
@@ -72,10 +69,11 @@ const postArticle = async (_c: Context) => {
 						}
 					});
 
-					await syncDatabases(_c);
+					await syncDatabases(_c.env);
 					return _c.json({message: "article added to database"}, 200);
 				//Error handling
 				} catch (e) {
+					console.error(e);
 					return _c.json({message: `Error: ${(e as Error).message}`}, 500);
 				}
 

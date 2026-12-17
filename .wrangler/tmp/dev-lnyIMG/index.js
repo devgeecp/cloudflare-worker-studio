@@ -6406,10 +6406,10 @@ var init_query_compiler_fast_bg2 = __esm({
   }
 });
 
-// .wrangler/tmp/bundle-YcFq8W/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-d6YCxG/middleware-loader.entry.ts
 init_modules_watch_stub();
 
-// .wrangler/tmp/bundle-YcFq8W/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-d6YCxG/middleware-insertion-facade.js
 init_modules_watch_stub();
 
 // src/index.ts
@@ -20452,7 +20452,6 @@ async function choosePrismaConnection(c2) {
   try {
     const prismaLocal = prismaConnection(c2);
     const testQuery = await prismaLocal.post.findFirstOrThrow();
-    console.log(testQuery);
     return prismaLocal;
   } catch (e7) {
     console.error("ERRORE CONNESSIONE SERVER LOCALE: ", e7);
@@ -20472,13 +20471,14 @@ async function syncDatabasesRoute(c2) {
     await syncDatabases(c2.env);
     return c2.json({ message: "Databases Synced" }, 200);
   } catch (e7) {
-    console.error("Failed Database Sync");
-    return c2.json({ message: e7.message }, 500);
+    console.error(e7);
+    return c2.json({ message: "Failed database sync" }), 500;
   }
 }
 __name(syncDatabasesRoute, "syncDatabasesRoute");
 async function syncDatabases(env) {
   const { localDb, remoteDb } = getDbConnections(env);
+  console.log(JSON.stringify(env));
   await syncCategories(env);
   const localArticles = await localDb.post.findMany({
     orderBy: {
@@ -20501,6 +20501,7 @@ async function syncDatabases(env) {
 }
 __name(syncDatabases, "syncDatabases");
 function getDbConnections(env) {
+  console.log(JSON.stringify(env));
   const connectionStringLocal = `${env.HYPERDRIVE.connectionString}`;
   const connectionStringSupabase = `${env.SUPABASE_DB_URL}`;
   const adapterLocal = new PrismaPgAdapterFactory({ connectionString: connectionStringLocal });
@@ -20676,7 +20677,7 @@ var importCategories = /* @__PURE__ */ __name(async (_c2) => {
         }
       });
     }));
-    await syncDatabases(_c2);
+    await syncDatabases(_c2.env);
     return _c2.json({ message: "Categories imported" }, 200);
   } catch (e7) {
     return _c2.json({ message: `Error: ${e7.message}` }, 500);
@@ -20706,7 +20707,7 @@ var postArticle = /* @__PURE__ */ __name(async (_c2) => {
         }
       }
     });
-    await syncDatabases(_c2);
+    await syncDatabases(_c2.env);
     return _c2.json({ message: "article added to database" }, 200);
   } catch (e7) {
     return _c2.json({ message: `Error: ${e7.message}` }, 500);
@@ -20723,7 +20724,6 @@ var postArticle2 = /* @__PURE__ */ __name(async (_c2) => {
     if (body.pw != dbpw)
       throw Error("Access Denied");
     const prisma = await choosePrismaConnection(_c2);
-    console.log(body.article.categories);
     await prisma.post.update({
       where: {
         id: body.article.id
@@ -20751,9 +20751,10 @@ var postArticle2 = /* @__PURE__ */ __name(async (_c2) => {
         }
       }
     });
-    await syncDatabases(_c2);
+    await syncDatabases(_c2.env);
     return _c2.json({ message: "article added to database" }, 200);
   } catch (e7) {
+    console.error(e7);
     return _c2.json({ message: `Error: ${e7.message}` }, 500);
   }
 }, "postArticle");
@@ -20921,40 +20922,9 @@ var drainBody = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "drainBody");
 var middleware_ensure_req_body_drained_default = drainBody;
 
-// node_modules/wrangler/templates/middleware/middleware-miniflare3-json-error.ts
-init_modules_watch_stub();
-function reduceError(e7) {
-  return {
-    name: e7?.name,
-    message: e7?.message ?? String(e7),
-    stack: e7?.stack,
-    cause: e7?.cause === void 0 ? void 0 : reduceError(e7.cause)
-  };
-}
-__name(reduceError, "reduceError");
-var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx) => {
-  try {
-    return await middlewareCtx.next(request, env);
-  } catch (e7) {
-    const error = reduceError(e7);
-    const body = JSON.stringify(error);
-    const headers = {
-      "Content-Type": "application/json",
-      "MF-Experimental-Error-Stack": "true"
-    };
-    const encoded = encodeURIComponent(body);
-    if (encoded.length <= 8192) {
-      headers["MF-Experimental-Error-Stack-Payload"] = encoded;
-    }
-    return new Response(body, { status: 500, headers });
-  }
-}, "jsonError");
-var middleware_miniflare3_json_error_default = jsonError;
-
-// .wrangler/tmp/bundle-YcFq8W/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-d6YCxG/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
-  middleware_ensure_req_body_drained_default,
-  middleware_miniflare3_json_error_default
+  middleware_ensure_req_body_drained_default
 ];
 var middleware_insertion_facade_default = src_default;
 
@@ -20984,7 +20954,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// .wrangler/tmp/bundle-YcFq8W/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-d6YCxG/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;

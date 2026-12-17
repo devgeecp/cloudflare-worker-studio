@@ -57,7 +57,7 @@ const importCategories= async (_c: Context) => {
 						});
 					}))
 
-					await syncDatabases(_c);
+					await syncDatabases(_c.env);
 					return _c.json({message: "Categories imported"}, 200);
 				//Error handling
 				} catch (e) {

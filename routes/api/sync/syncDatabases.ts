@@ -12,13 +12,14 @@ export default async function syncDatabasesRoute(c: Context) {
 		await syncDatabases(c.env);
 		return (c.json({message: "Databases Synced"}, 200))
 	} catch (e) {
-		console.error('Failed Database Sync')
-		return (c.json({message: (e as Error).message}, 500))
+		console.error(e)
+		return (c.json({message: 'Failed database sync'}), 500)
 	}
 }
 
 export async function syncDatabases(env: Env) {
 		const {localDb, remoteDb} = getDbConnections(env);
+		console.log(JSON.stringify(env));
 
 		await syncCategories(env);
 		const localArticles = await localDb.post.findMany({
@@ -53,6 +54,7 @@ export async function syncDatabases(env: Env) {
 
 function getDbConnections(env: Env) {
 
+		console.log(JSON.stringify(env));
 		const connectionStringLocal = `${env.HYPERDRIVE.connectionString}`
 		const connectionStringSupabase = `${env.SUPABASE_DB_URL}`
 

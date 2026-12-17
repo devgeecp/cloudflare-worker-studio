@@ -32,7 +32,7 @@ const postArticle = async (_c: Context) => {
 						}
 					});
 
-					await syncDatabases(_c);
+					await syncDatabases(_c.env);
 					return _c.json({message: "article added to database"}, 200);
 				//Error handling
 				} catch (e) {

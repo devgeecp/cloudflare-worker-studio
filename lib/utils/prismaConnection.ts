@@ -31,7 +31,7 @@ export async function choosePrismaConnection(c: Context) {
 	try {
 		const prismaLocal = prismaConnection(c);
 		const testQuery = await prismaLocal.post.findFirstOrThrow();
-		console.log(testQuery);
+		//console.log(testQuery);
 
 		//Type Casting is necessary because compiler does not know if PrismaClient or PrismaClientSupabase
 		return prismaLocal as PrismaClient<never, GlobalOmitConfig | undefined, DefaultArgs>;
